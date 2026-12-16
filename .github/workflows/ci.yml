@@ -1,0 +1,73 @@
+name: Package validation
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release-tag:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  pack:
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Build, test and inspect packages
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.release-tag }}
+        run: ./build/Invoke-Validation.ps1 -PackageDirectory artifacts/packages -AllowMissingIcon -Tag $env:RELEASE_TAG
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: artifacts/packages
+          if-no-files-found: error
+
+  consumer:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: artifacts/packages
+      - name: Compare isolated packed consumers against the installer corpus
+        shell: pwsh
+        run: |
+          if ($IsWindows) {
+            ./build/Test-PackageConsumer.ps1 -PackageDirectory artifacts/packages -WorkDirectory (Join-Path $env:RUNNER_TEMP consumer) -Runtime 10,11,Framework -CompareWindowsOracle
+          } else {
+            ./build/Test-PackageConsumer.ps1 -PackageDirectory artifacts/packages -WorkDirectory (Join-Path $env:RUNNER_TEMP consumer) -Runtime 10,11
+          }

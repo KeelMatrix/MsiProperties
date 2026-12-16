@@ -11,7 +11,8 @@ public sealed class PropertiesTests
     {
         var fixture = new MsiFixture(65001, 3, 65_536,
             ["b"u8.ToArray(), "B"u8.ToArray(), "  é\u0000\t\r\n [Raw] "u8.ToArray(), []],
-            [4, 5], [6, 7]) { Version = OpenMcdf.Version.V4 };
+            [4, 5], [6, 7])
+        { Version = OpenMcdf.Version.V4 };
         using var stream = new MemoryStream(fixture.Write(), writable: false);
         stream.Position = 101;
 

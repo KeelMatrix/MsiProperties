@@ -7,7 +7,9 @@
     "referenceWidth": 2,
     "propertyCount": 17,
     "propertiesSha256": "0d02d94776c98dbb371746a6b77ba9d9efe3373c69774dd01c6914995f92c8c3",
-    "productVersion": "6.2.0.0"
+    "productVersion": "6.2.0.0",
+    "cabinetOffset": 16384,
+    "cabinetBytes": 126976
   },
   {
     "name": "seven",

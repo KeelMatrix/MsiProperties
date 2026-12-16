@@ -27,8 +27,9 @@
     <PackageReference Include="System.Text.Encoding.CodePages" ExcludeAssets="buildTransitive" />
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
     <AdditionalFiles Include="PublicAPI.Shipped.txt;PublicAPI.Unshipped.txt" />
-    <None Update="README.md" Pack="true" PackagePath="/" />
-    <None Include="../../LICENSE;../../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
-    <None Include="../../icon.png" Pack="true" PackagePath="/" Link="icon.png" Condition="'$(PackageIcon)' != ''" />
+    <None Remove="README.md" />
+    <None Include="README.md" Pack="true" PackagePath="" />
+    <None Include="../../LICENSE;../../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" />
+    <None Include="../../icon.png" Pack="true" PackagePath="" Link="icon.png" Condition="'$(PackageIcon)' != ''" />
   </ItemGroup>
 </Project>
