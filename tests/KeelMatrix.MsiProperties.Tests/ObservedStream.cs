@@ -9,6 +9,7 @@ internal sealed class ObservedStream(byte[] bytes) : Stream
     internal long RequestedBytes { get; private set; }
     internal List<(long Start, int Count)> Reads { get; } = [];
     internal Action<string>? OnOperation { get; init; }
+    internal Action<long>? AfterSeek { get; init; }
     internal int ReadSize { get; init; } = int.MaxValue;
     internal bool ReturnEarlyEof { get; init; }
 
@@ -25,7 +26,9 @@ internal sealed class ObservedStream(byte[] bytes) : Stream
     public override long Seek(long offset, SeekOrigin origin)
     {
         Observe("Seek");
-        return inner.Seek(offset, origin);
+        long destination = inner.Seek(offset, origin);
+        AfterSeek?.Invoke(destination);
+        return destination;
     }
 
     public override int Read(byte[] buffer, int offset, int count)

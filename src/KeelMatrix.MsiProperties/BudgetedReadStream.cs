@@ -57,8 +57,8 @@ internal sealed class BudgetedReadStream(
             _ => throw new ArgumentOutOfRangeException(nameof(origin)),
         };
 
-        // Compare before adding so even an overflowing offset cannot reach the caller.
-        if (offset < -start || offset >= length - start)
+        // The cursor can land at EOF. Compare offsets before dispatch to avoid overflow.
+        if (offset < -start || offset > length - start)
             throw ReadFailure.Malformed(MsiDiagnosticCode.ContainerData);
 
         try { return position = input.Seek(offset, origin); }
@@ -109,7 +109,7 @@ internal sealed class BudgetedReadStream(
 
     private void CheckPhysicalPosition(long value)
     {
-        if (value < 0 || value >= length)
+        if (value < 0 || value > length)
             throw ReadFailure.Malformed(MsiDiagnosticCode.ContainerData);
     }
 
