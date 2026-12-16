@@ -6,7 +6,7 @@ Copyright © 2010–2026, Federico Blaseotto and Jeremy Powell. This application
 
 ## Microsoft .NET packages
 
-System.Text.Encoding.CodePages 11.0.0 is copyright Microsoft Corporation and licensed under MIT. See the [corresponding .NET source](https://github.com/dotnet/dotnet/tree/297acf930fb0f5c07fd4e51d78e521b4ad2e5d1f), [license](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) and [upstream third-party notices](https://github.com/dotnet/runtime/blob/main/THIRD-PARTY-NOTICES.TXT).
+System.Text.Encoding.CodePages 11.0.1 is copyright Microsoft Corporation and licensed under MIT. See the [corresponding .NET source](https://github.com/dotnet/dotnet/tree/d203efbcc95e6e682202de9bfe890a1bfd20a3f9), [license](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) and [upstream third-party notices](https://github.com/dotnet/runtime/blob/main/THIRD-PARTY-NOTICES.TXT).
 
 The shipping dependency resolution also includes Microsoft.Bcl.HashCode 6.0.0, System.Memory 4.6.3, System.Runtime.CompilerServices.Unsafe 6.1.2, System.Buffers 4.6.1 and System.Numerics.Vectors 4.6.1 where required by the target framework. These upstream packages are MIT licensed. Their own NuGet records and included notices document the corresponding licenses.
 

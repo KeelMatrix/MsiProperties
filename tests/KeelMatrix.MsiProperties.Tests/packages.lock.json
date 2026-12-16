@@ -91,7 +91,7 @@
         "type": "Project",
         "dependencies": {
           "OpenMcdf": "[3.4.0, )",
-          "System.Text.Encoding.CodePages": "[11.0.0, )"
+          "System.Text.Encoding.CodePages": "[11.0.1, )"
         }
       },
       "OpenMcdf": {
@@ -102,9 +102,9 @@
       },
       "System.Text.Encoding.CodePages": {
         "type": "CentralTransitive",
-        "requested": "[11.0.0, )",
-        "resolved": "11.0.0",
-        "contentHash": "awY96r6mK0XalK9GakPsQnh81A3sEoieD42x2VxH2gK9qdE3VYXU3bRuwPOIdqCFJpJdagUJouYapQfTykHTQA=="
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "muwauK2NbWDQNFdvZ7ExT3eT2kvbx4Yet4EWKTje6lyU/yi7qZdI5BAttblY9/T33bA+I7T7pE/XzqA1q/eKrQ=="
       }
     }
   }
