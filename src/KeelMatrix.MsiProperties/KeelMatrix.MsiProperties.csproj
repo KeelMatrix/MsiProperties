@@ -26,8 +26,8 @@
   <ItemGroup>
     <PackageReference Include="OpenMcdf" />
     <PackageReference Include="System.Text.Encoding.CodePages" />
+    <!-- The analyzer package registers both PublicAPI baseline files from this project directory. -->
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
-    <AdditionalFiles Include="PublicAPI.Shipped.txt;PublicAPI.Unshipped.txt" />
     <None Remove="README.md" />
     <None Include="README.md" Pack="true" PackagePath="" />
     <None Include="../../LICENSE;../../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="" />
