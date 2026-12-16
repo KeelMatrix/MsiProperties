@@ -1,5 +1,7 @@
 # Changelog
 
+This file records changes that matter to package consumers.
+
 ## [Unreleased]
 
 ### Added

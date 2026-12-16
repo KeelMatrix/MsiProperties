@@ -27,6 +27,9 @@ jobs:
       id-token: write
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.404'
@@ -35,15 +38,17 @@ jobs:
           name: packages
           path: artifacts/packages
       - name: Verify the exact upload set
+        id: artifacts
         shell: pwsh
+        env:
+          LIBRARY_SHA256: ${{ needs.validate.outputs.library-sha256 }}
+          SYMBOLS_SHA256: ${{ needs.validate.outputs.symbols-sha256 }}
         run: |
           if ($env:GITHUB_REF_NAME -cnotmatch '^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') { throw 'Invalid release tag.' }
-          $stem = "KeelMatrix.MsiProperties.$($env:GITHUB_REF_NAME.Substring(1))"
-          $expected = @("$stem.nupkg", "$stem.snupkg")
-          $actual = @(Get-ChildItem artifacts/packages -Force)
-          if ($actual.Count -ne 2 -or @($actual | Where-Object { $_.PSIsContainer -or $_.Name -cnotin $expected }).Count) {
-            throw 'Expected exactly one library package and its matching symbol package.'
-          }
+          $pair = ./build/Get-PackagePair.ps1 -PackageDirectory artifacts/packages -Version $env:GITHUB_REF_NAME.Substring(1) `
+            -LibraryHash $env:LIBRARY_SHA256 -SymbolsHash $env:SYMBOLS_SHA256
+          "library=$($pair.Library)" >> $env:GITHUB_OUTPUT
+          "symbols=$($pair.Symbols)" >> $env:GITHUB_OUTPUT
       - name: Authenticate to NuGet.org
         id: nuget
         uses: NuGet/login@v1
@@ -53,15 +58,17 @@ jobs:
         shell: pwsh
         env:
           NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
+          VERIFIED_LIBRARY: ${{ steps.artifacts.outputs.library }}
         run: |
-          $package = "artifacts/packages/KeelMatrix.MsiProperties.$($env:GITHUB_REF_NAME.Substring(1)).nupkg"
-          dotnet nuget push $package --source https://api.nuget.org/v3/index.json --api-key $env:NUGET_API_KEY
+          # NuGet automatically uploads the verified sibling .snupkg.
+          dotnet nuget push $env:VERIFIED_LIBRARY --source https://api.nuget.org/v3/index.json --api-key $env:NUGET_API_KEY
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Create GitHub Release from the verified artifacts
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          VERIFIED_LIBRARY: ${{ steps.artifacts.outputs.library }}
+          VERIFIED_SYMBOLS: ${{ steps.artifacts.outputs.symbols }}
         run: |
-          $stem = "artifacts/packages/KeelMatrix.MsiProperties.$($env:GITHUB_REF_NAME.Substring(1))"
-          gh release create $env:GITHUB_REF_NAME "$stem.nupkg" "$stem.snupkg" --repo $env:GITHUB_REPOSITORY --verify-tag --title $env:GITHUB_REF_NAME --generate-notes
+          gh release create $env:GITHUB_REF_NAME $env:VERIFIED_LIBRARY $env:VERIFIED_SYMBOLS --repo $env:GITHUB_REPOSITORY --verify-tag --title $env:GITHUB_REF_NAME --generate-notes
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

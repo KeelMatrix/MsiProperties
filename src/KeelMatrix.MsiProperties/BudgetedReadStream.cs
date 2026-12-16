@@ -5,6 +5,8 @@ internal sealed class BudgetedReadStream(
 {
     private long remainingOperations = options.MaxStreamOperations;
     private long remainingReadBytes = options.MaxReadBytes;
+    private long length;
+    private long position;
 
     // Keep the original exception and stack when a host failure could be mistaken for CFB damage.
     internal Exception? HostFailure { get; private set; }
@@ -18,7 +20,7 @@ internal sealed class BudgetedReadStream(
         get
         {
             CountOperation();
-            try { return input.Length; }
+            try { return length = input.Length; }
             catch (Exception error) when (MarkHostFailure(error)) { throw; }
         }
     }
@@ -28,13 +30,18 @@ internal sealed class BudgetedReadStream(
         get
         {
             CountOperation();
-            try { return input.Position; }
+            try { return position = input.Position; }
             catch (Exception error) when (MarkHostFailure(error)) { throw; }
         }
         set
         {
             CountOperation();
-            try { input.Position = value; }
+            CheckPhysicalPosition(value);
+            try
+            {
+                input.Position = value;
+                position = value;
+            }
             catch (Exception error) when (MarkHostFailure(error)) { throw; }
         }
     }
@@ -42,23 +49,41 @@ internal sealed class BudgetedReadStream(
     public override long Seek(long offset, SeekOrigin origin)
     {
         CountOperation();
-        try { return input.Seek(offset, origin); }
+        long start = origin switch
+        {
+            SeekOrigin.Begin => 0,
+            SeekOrigin.Current => position,
+            SeekOrigin.End => length,
+            _ => throw new ArgumentOutOfRangeException(nameof(origin)),
+        };
+
+        // Compare before adding so even an overflowing offset cannot reach the caller.
+        if (offset < -start || offset >= length - start)
+            throw ReadFailure.Malformed(MsiDiagnosticCode.ContainerData);
+
+        try { return position = input.Seek(offset, origin); }
         catch (Exception error) when (MarkHostFailure(error)) { throw; }
     }
 
     public override int Read(byte[] buffer, int offset, int count)
     {
         CountRead(count);
-        try { return input.Read(buffer, offset, count); }
+        int read;
+        try { read = input.Read(buffer, offset, count); }
         catch (Exception error) when (MarkHostFailure(error)) { throw; }
+        position += read;
+        return read;
     }
 
 #if NET8_0_OR_GREATER
     public override int Read(Span<byte> buffer)
     {
         CountRead(buffer.Length);
-        try { return input.Read(buffer); }
+        int read;
+        try { read = input.Read(buffer); }
         catch (Exception error) when (MarkHostFailure(error)) { throw; }
+        position += read;
+        return read;
     }
 #endif
 
@@ -82,9 +107,17 @@ internal sealed class BudgetedReadStream(
         remainingOperations--;
     }
 
+    private void CheckPhysicalPosition(long value)
+    {
+        if (value < 0 || value >= length)
+            throw ReadFailure.Malformed(MsiDiagnosticCode.ContainerData);
+    }
+
     private void CountRead(int count)
     {
         CountOperation();
+        if (position < 0 || position > length || count > length - position)
+            throw ReadFailure.Malformed(MsiDiagnosticCode.ContainerData);
         if (count > remainingReadBytes)
             throw ReadFailure.Limit(MsiDiagnosticCode.ReadByteLimit);
 

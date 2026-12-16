@@ -10,6 +10,11 @@ on:
       release-tag:
         type: string
         default: ''
+    outputs:
+      library-sha256:
+        value: ${{ jobs.pack.outputs.library-sha256 }}
+      symbols-sha256:
+        value: ${{ jobs.pack.outputs.symbols-sha256 }}
 
 permissions:
   contents: read
@@ -23,6 +28,9 @@ jobs:
     if: ${{ github.event.repository.private == false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      library-sha256: ${{ steps.hashes.outputs.library-sha256 }}
+      symbols-sha256: ${{ steps.hashes.outputs.symbols-sha256 }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -35,6 +43,16 @@ jobs:
         env:
           RELEASE_TAG: ${{ inputs.release-tag }}
         run: ./build/Invoke-Validation.ps1 -PackageDirectory artifacts/packages -AllowMissingIcon -Tag $env:RELEASE_TAG
+      - name: Record the validated release artifact hashes
+        if: ${{ inputs.release-tag != '' }}
+        id: hashes
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.release-tag }}
+        run: |
+          $pair = ./build/Get-PackagePair.ps1 -PackageDirectory artifacts/packages -Version $env:RELEASE_TAG.Substring(1)
+          "library-sha256=$((Get-FileHash -LiteralPath $pair.Library).Hash)" >> $env:GITHUB_OUTPUT
+          "symbols-sha256=$((Get-FileHash -LiteralPath $pair.Symbols).Hash)" >> $env:GITHUB_OUTPUT
       - uses: actions/upload-artifact@v7
         with:
           name: packages

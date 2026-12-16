@@ -15,7 +15,7 @@ public static class MsiPropertyReader
     /// <param name="options">Optional, lower resource ceilings for this read.</param>
     /// <param name="cancellationToken">Cancels between synchronous stream operations and during metadata processing.</param>
     /// <returns>The complete ordinal map on success, or an explicit outcome with no properties.</returns>
-    /// <remarks>The caller retains ownership. The stream stays open and its final position is unspecified. Host I/O errors propagate.</remarks>
+    /// <remarks>The caller retains ownership. The stream stays open and its final position is unspecified. Caller I/O errors propagate unchanged. Cancellation cannot interrupt a synchronous stream method.</remarks>
     /// <exception cref="ArgumentNullException"><paramref name="input"/> is null.</exception>
     /// <exception cref="ArgumentException">The stream does not report readable and seekable capabilities or reports a negative length.</exception>
     /// <exception cref="NotSupportedException">The stream does not provide a length.</exception>
@@ -40,7 +40,7 @@ public static class MsiPropertyReader
             if (length > options.MaxContainerBytes)
                 throw ReadFailure.Limit(MsiDiagnosticCode.ContainerLimit);
 
-            ValidateHeader(stream, length);
+            ValidateContainerStart(stream, length);
             stream.Position = 0;
             using var root = RootStorage.Open(stream, StorageModeFlags.StrictValidation | StorageModeFlags.LeaveOpen);
             if (root.CLSID != PackageClass)
@@ -52,10 +52,12 @@ public static class MsiPropertyReader
         }
         catch (ReadFailure failure)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return metadata.Result(failure.Status, failure.Diagnostic);
         }
         catch (Exception error) when (!ReferenceEquals(error, stream.HostFailure) && IsContainerError(error))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return metadata.Result(MsiReadStatus.Malformed, MsiDiagnosticCode.ContainerData);
         }
     }
@@ -65,19 +67,24 @@ public static class MsiPropertyReader
         // OpenMcdf 3.4.0 reports an invalid FAT sector index through this argument.
         || error is ArgumentOutOfRangeException { ParamName: "value" };
 
-    private static void ValidateHeader(Stream stream, long length)
+    private static void ValidateContainerStart(Stream stream, long length)
     {
-        stream.Position = 0;
-        var header = new byte[34];
-        int signatureLength = (int)Math.Min(8, length);
-        ReadExactly(stream, header, 0, signatureLength);
-        if (signatureLength != 8 || !header.AsSpan(0, 8).SequenceEqual(Signature))
+        var header = new byte[52];
+        int signatureLength = (int)Math.Min(Signature.Length, length);
+        if (signatureLength != 0)
+        {
+            stream.Position = 0;
+            ReadExactly(stream, header, 0, signatureLength);
+        }
+
+        if (signatureLength != Signature.Length || !header.AsSpan(0, signatureLength).SequenceEqual(Signature))
             throw ReadFailure.Unsupported(MsiDiagnosticCode.NotMsiPackage);
 
-        if (length < header.Length)
+        const int layoutEnd = 34;
+        if (length < layoutEnd)
             throw ReadFailure.Malformed(MsiDiagnosticCode.ContainerData);
 
-        ReadExactly(stream, header, 8, header.Length - 8);
+        ReadExactly(stream, header, Signature.Length, layoutEnd - Signature.Length);
         int version = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(26));
         int shift = version switch
         {
@@ -93,6 +100,18 @@ public static class MsiPropertyReader
         {
             throw ReadFailure.Malformed(MsiDiagnosticCode.ContainerData);
         }
+
+        // The first directory entry must be the root storage. OpenMcdf projects it as Storage.
+        ReadExactly(stream, header, layoutEnd, header.Length - layoutEnd);
+        uint directorySector = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(48));
+        if (directorySector >= length / sectorSize - 1)
+            throw ReadFailure.Malformed(MsiDiagnosticCode.ContainerData);
+
+        const int objectTypeOffset = 66;
+        stream.Position = (directorySector + 1L) * sectorSize + objectTypeOffset;
+        ReadExactly(stream, header, 0, 1);
+        if (header[0] != 5)
+            throw ReadFailure.Malformed(MsiDiagnosticCode.ContainerData);
     }
 
     internal static void ReadExactly(Stream input, byte[] bytes, int offset, int count)

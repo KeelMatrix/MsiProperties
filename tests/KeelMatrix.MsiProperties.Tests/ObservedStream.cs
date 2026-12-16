@@ -9,6 +9,8 @@ internal sealed class ObservedStream(byte[] bytes) : Stream
     internal long RequestedBytes { get; private set; }
     internal List<(long Start, int Count)> Reads { get; } = [];
     internal Action<string>? OnOperation { get; init; }
+    internal int ReadSize { get; init; } = int.MaxValue;
+    internal bool ReturnEarlyEof { get; init; }
 
     public override bool CanRead => Open;
     public override bool CanSeek => Open;
@@ -29,13 +31,13 @@ internal sealed class ObservedStream(byte[] bytes) : Stream
     public override int Read(byte[] buffer, int offset, int count)
     {
         ObserveRead(count);
-        return inner.Read(buffer, offset, count);
+        return ReturnEarlyEof ? 0 : inner.Read(buffer, offset, Math.Min(ReadSize, count));
     }
 
     public override int Read(Span<byte> buffer)
     {
         ObserveRead(buffer.Length);
-        return inner.Read(buffer);
+        return ReturnEarlyEof ? 0 : inner.Read(buffer[..Math.Min(ReadSize, buffer.Length)]);
     }
 
     private void ObserveRead(int count)

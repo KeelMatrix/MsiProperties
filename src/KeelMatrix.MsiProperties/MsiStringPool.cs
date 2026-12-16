@@ -7,6 +7,8 @@ internal sealed class MsiStringPool(int referenceWidth)
 {
     private readonly List<string?> values = [null];
 
+    internal int Count => values.Count;
+
     internal static (int CodePage, int ReferenceWidth) ReadHeader(byte[] pool)
     {
         if (pool.Length < 4 || pool.Length % 4 != 0)
@@ -82,8 +84,11 @@ internal sealed class MsiStringPool(int referenceWidth)
     }
 
     internal string GetString(byte[] table, int offset, MsiDiagnosticCode nullDiagnostic)
+        => GetString(table, offset, nullDiagnostic, out _);
+
+    internal string GetString(byte[] table, int offset, MsiDiagnosticCode nullDiagnostic, out int id)
     {
-        int id = BinaryPrimitives.ReadUInt16LittleEndian(table.AsSpan(offset));
+        id = BinaryPrimitives.ReadUInt16LittleEndian(table.AsSpan(offset));
         if (referenceWidth == 3)
             id |= table[offset + 2] << 16;
 

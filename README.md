@@ -18,27 +18,44 @@ dotnet add package KeelMatrix.MsiProperties --version 0.1.0
 
 ## Read an authored ProductVersion
 
-Open an existing MSI, such as the LAPS 6.2.0.0 installer. This example prints the exact value from its Property table.
+Open an existing MSI, such as the LAPS 6.2.0.0 installer. This example reads the authored value and formats a numeric version for display.
 
 ```csharp
 using System;
 using System.IO;
 using KeelMatrix.MsiProperties;
 
-using var input = File.OpenRead("setup.msi");
-var result = MsiPropertyReader.Read(input);
+try
+{
+    using var input = File.OpenRead("setup.msi");
+    var result = MsiPropertyReader.Read(input);
 
-if (result.Properties.TryGetValue("ProductVersion", out var version))
-    Console.WriteLine(version);
-else
-    Console.WriteLine($"{result.Status}: {result.DiagnosticCode}");
+    if (result.Status != MsiReadStatus.Success)
+        Console.WriteLine($"MSI read outcome {result.Status} ({result.DiagnosticCode}).");
+    else if (!result.Properties.TryGetValue("ProductVersion", out var authored))
+        Console.WriteLine("The Property table has no ProductVersion.");
+    else if (Version.TryParse(authored, out var version))
+        Console.WriteLine(version);
+    else
+        Console.WriteLine("ProductVersion is present but is not a numeric version.");
+}
+catch (IOException)
+{
+    Console.Error.WriteLine("Could not open or read the MSI. Check the file and try again.");
+}
+catch (UnauthorizedAccessException)
+{
+    Console.Error.WriteLine("Check your read permissions for the MSI.");
+}
 ```
+
+The property map retains the original text. A successful read can contain zero properties or omit `ProductVersion`. Validate or escape authored text for its destination before displaying, logging or passing it to other tools. See the [security](SECURITY.md) and [privacy](PRIVACY.md) guidance.
 
 ## Read results and limits
 
 Use an MSI with the standard Property table. The library accepts compound files (CFB v3 and v4) that identify as MSI packages. It supports ASCII for code page 0, Windows-1251, Windows-1252 and strict UTF-8. Keys and values preserve authored case, whitespace, empty values and control characters. Keys are case-sensitive and enumerate in ordinal order.
 
-Supply a readable, seekable stream with a stable length. Keep it exclusively available during the read. The library starts at offset zero, leaves the bytes unchanged and keeps the stream open. The final position is unspecified. Cancellation and caller I/O errors propagate to the caller.
+Supply a readable, seekable stream with a stable length. Keep it exclusively available during the read. The library starts at offset zero, leaves the bytes unchanged and keeps the stream open. The final position is unspecified. Cancellation and caller I/O errors propagate to the caller. Cancellation is cooperative and cannot interrupt a synchronous operation on the caller's stream.
 
 | Status | Meaning |
 | --- | --- |
@@ -66,7 +83,7 @@ The package contains `net8.0` and `netstandard2.0` assets. The deployment target
 
 The reader returns authored text. Installer actions, transforms, patches, signature verification and payload extraction are outside its scope. Use Windows Installer or WiX DTF on Windows for installer database workflows, or [msitools](https://wiki.gnome.org/msitools) for command-line database inspection on Unix.
 
-See [security](SECURITY.md), [privacy](PRIVACY.md) and [contributor verification](CONTRIBUTING.md).
+See [contributor verification](CONTRIBUTING.md) for the installer comparisons.
 
 ## License
 

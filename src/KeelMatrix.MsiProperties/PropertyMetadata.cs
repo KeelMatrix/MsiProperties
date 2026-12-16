@@ -88,14 +88,22 @@ internal sealed class PropertyMetadata(MsiReadOptions options, CancellationToken
         int names = checked(numbers + rows * 2);
         int types = checked(names + rows * width);
         var propertyColumns = new Dictionary<int, (string Name, int Type)>();
+        // Resolve each pool slot once. Equal names may occupy separate slots.
+        var tableKinds = new TableKind[pool.Count];
         for (int row = 0; row < rows; row++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            string table = pool.GetString(columns, row * width, MsiDiagnosticCode.TableDeclarations);
+            string table = pool.GetString(columns, row * width, MsiDiagnosticCode.TableDeclarations, out int tableId);
             string name = pool.GetString(columns, names + row * width, MsiDiagnosticCode.PropertySchema);
-            if (table.Length == 0 || !declarations.Contains(table))
-                throw ReadFailure.Malformed(MsiDiagnosticCode.TableDeclarations);
-            if (table != Property)
+            if (tableKinds[tableId] == TableKind.Unchecked)
+            {
+                if (table.Length == 0 || !declarations.Contains(table))
+                    throw ReadFailure.Malformed(MsiDiagnosticCode.TableDeclarations);
+
+                tableKinds[tableId] = table == Property ? TableKind.Property : TableKind.Other;
+            }
+
+            if (tableKinds[tableId] != TableKind.Property)
                 continue;
 
             int number = ReadMsiInteger(columns, numbers + row * 2);
@@ -107,6 +115,13 @@ internal sealed class PropertyMetadata(MsiReadOptions options, CancellationToken
         }
 
         return propertyColumns;
+    }
+
+    private enum TableKind : byte
+    {
+        Unchecked,
+        Other,
+        Property,
     }
 
     private static void ValidateSchema(Dictionary<int, (string Name, int Type)> columns)

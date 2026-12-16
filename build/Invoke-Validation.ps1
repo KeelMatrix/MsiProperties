@@ -52,6 +52,9 @@ try {
     Invoke-Check 'dotnet pack -c Release --no-build --no-restore' {
         dotnet pack $project -c Release --no-build --no-restore --output $packageOutput @packArguments
     }
+    Invoke-Check 'release-state controls' {
+        & "$repo/tests/Test-ReleaseState.ps1"
+    }
     Invoke-Check 'package inspection' {
         & "$PSScriptRoot/Test-Package.ps1" -PackageDirectory $packageOutput -Commit $commit -WithoutIcon:$provisional -Tag $Tag
     }

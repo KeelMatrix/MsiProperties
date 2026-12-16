@@ -18,11 +18,7 @@ if ($properties.PackageId -cne $id -or $version -cnotmatch '^(0|[1-9]\d*)\.(0|[1
     throw 'Expected a single stable KeelMatrix.MsiProperties package.'
 }
 $identity = "$id.$version"
-$expectedFiles = @("$identity.nupkg", "$identity.snupkg")
-$files = @(Get-ChildItem -LiteralPath $PackageDirectory -Force)
-if ($files.Count -ne 2 -or @($files | Where-Object { $_.PSIsContainer -or $_.Name -cnotin $expectedFiles }).Count) {
-    throw "Expected only $($expectedFiles -join ', ') in the package directory."
-}
+$pair = & "$PSScriptRoot/Get-PackagePair.ps1" -PackageDirectory $PackageDirectory -Version $version
 $manifest = Get-Content -Raw (Join-Path $repo 'keelmatrix.website.json') | ConvertFrom-Json -AsHashtable
 $tags = @($properties.PackageTags -split ';')
 $sentinels = @($tags | Where-Object { $_ -match '^keelmatrix-' })
@@ -70,9 +66,9 @@ if (!$WithoutIcon) {
     }
 }
 
-$nupkg = [IO.Compression.ZipFile]::OpenRead((Join-Path $PackageDirectory "$identity.nupkg"))
-$symbols = [IO.Compression.ZipFile]::OpenRead((Join-Path $PackageDirectory "$identity.snupkg"))
+$nupkg = [IO.Compression.ZipFile]::OpenRead($pair.Library)
 try {
+    $symbols = [IO.Compression.ZipFile]::OpenRead($pair.Symbols)
     $docs = @('README.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md')
     $expectedPackage = $docs + @("lib/net8.0/$id.dll", "lib/net8.0/$id.xml", "lib/netstandard2.0/$id.dll", "lib/netstandard2.0/$id.xml")
     if (!$WithoutIcon) { $expectedPackage += 'icon.png' }
@@ -103,8 +99,23 @@ try {
         ($WithoutIcon -and $null -ne $meta.icon) -or (!$WithoutIcon -and $meta.icon -cne 'icon.png')) {
         throw 'Packed identity, repository, README, license, tags or icon metadata is inconsistent.'
     }
+    [xml] $symbolSpec = Read-EntryText $symbols "$id.nuspec"
+    $symbolMeta = $symbolSpec.package.metadata
+    $symbolTypes = @($symbolMeta.packageTypes.packageType)
+    if ($null -ne $meta.packageTypes -or $symbolTypes.Count -ne 1 -or $symbolTypes[0].name -cne 'SymbolsPackage' -or
+        $symbolMeta.id -cne $meta.id -or $symbolMeta.version -cne $meta.version -or
+        $symbolMeta.projectUrl -cne $meta.projectUrl -or $symbolMeta.repository.OuterXml -cne $meta.repository.OuterXml -or
+        $symbolMeta.dependencies.OuterXml -cne $meta.dependencies.OuterXml) {
+        throw 'Symbol package type, identity, dependency groups or repository provenance differs from the library.'
+    }
     $groups = @($meta.dependencies.group)
-    $versions = @{ OpenMcdf = '3.4.0'; 'System.Text.Encoding.CodePages' = '11.0.0' }
+    [xml] $central = Get-Content -Raw (Join-Path $repo 'Directory.Packages.props')
+    $versions = @{}
+    foreach ($reference in $central.Project.ItemGroup.PackageVersion) {
+        if ($reference.Include -cin @('OpenMcdf', 'System.Text.Encoding.CodePages')) {
+            $versions.Add($reference.Include, $reference.Version)
+        }
+    }
     if ($groups.Count -ne 2 -or @(Compare-Object @('net8.0', '.NETStandard2.0') $groups.targetFramework -CaseSensitive).Count) {
         throw 'Unexpected package dependency groups.'
     }
@@ -126,6 +137,36 @@ try {
             $provider = [System.Reflection.Metadata.MetadataReaderProvider]::FromPortablePdbStream($copy)
             try {
                 $reader = $provider.GetMetadataReader()
+                $dllEntry = $nupkg.GetEntry("lib/$tfm/$id.dll").Open()
+                $dll = [IO.MemoryStream]::new()
+                try {
+                    $dllEntry.CopyTo($dll)
+                    $dll.Position = 0
+                    $pe = [System.Reflection.PortableExecutable.PEReader]::new($dll)
+                    try {
+                        $debug = $pe.ReadDebugDirectory()
+                        $codeView = @($debug | Where-Object Type -EQ 'CodeView')
+                        $checksums = @($debug | Where-Object Type -EQ 'PdbChecksum')
+                        if ($codeView.Count -ne 1 -or !$codeView[0].IsPortableCodeView -or $checksums.Count -ne 1) {
+                            throw "Expected a portable PDB reference and checksum for $tfm."
+                        }
+                        $reference = $pe.ReadCodeViewDebugDirectoryData($codeView[0])
+                        $pdb = $reader.DebugMetadataHeader
+                        $pdbId = [System.Reflection.Metadata.BlobContentId]::new($pdb.Id)
+                        if ($reference.Guid -ne $pdbId.Guid -or $codeView[0].Stamp -ne $pdbId.Stamp -or $reference.Age -ne 1) {
+                            throw "The portable PDB does not match the $tfm DLL."
+                        }
+                        $checksum = $pe.ReadPdbChecksumDebugDirectoryData($checksums[0])
+                        # The deterministic checksum covers the whole PDB with its content ID zeroed.
+                        $pdbBytes = $copy.ToArray()
+                        [Array]::Clear($pdbBytes, $pdb.IdStartOffset, $pdb.Id.Length)
+                        if ($checksum.AlgorithmName -cne 'SHA256' -or
+                            [Convert]::ToHexString([byte[]] $checksum.Checksum) -cne
+                            [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($pdbBytes))) {
+                            throw "The portable PDB checksum does not match the $tfm DLL."
+                        }
+                    } finally { $pe.Dispose() }
+                } finally { $dllEntry.Dispose(); $dll.Dispose() }
                 $sourceLinks = @(
                     foreach ($handle in $reader.CustomDebugInformation) {
                         $info = $reader.GetCustomDebugInformation($handle)
@@ -143,25 +184,14 @@ try {
         } finally { $entry.Dispose(); $copy.Dispose() }
     }
     if ($Tag) {
-        if ($Tag -cne "v$version") { throw "Expected release tag v$version." }
-        $changelog = Get-Content -Raw (Join-Path $repo 'CHANGELOG.md')
-        $release = [regex]::Match($changelog, '(?m)^## \[' + [regex]::Escape($version) + '\] - (\d{4}-\d{2}-\d{2})\s*\r?\n([\s\S]*?)(?=^## |\z)')
-        if (!$release.Success -or @([regex]::Matches($release.Groups[2].Value, '(?m)^### (.+)$')).Count -ne 1 -or
-            $release.Groups[2].Value -cnotmatch '(?m)^### Added\r?$' -or $release.Groups[2].Value -cnotmatch '(?m)^- \S') {
-            throw 'A first release needs a dated changelog entry with an Added section.'
-        }
-        $date = [datetime]::ParseExact($release.Groups[1].Value, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
-        if ($date.Date -gt [datetime]::UtcNow.Date) { throw 'The release date is in the future.' }
-        foreach ($readme in @((Get-Content -Raw (Join-Path $repo 'README.md')), (Read-EntryText $nupkg 'README.md'))) {
-            if ($readme -match '(?i)status-unreleased|Status: Unreleased|Installation \(Coming Soon\)|has not yet\s+(?:>\s*)?been\s+released' -or
-                $readme -cnotmatch ('(?m)^dotnet add package ' + [regex]::Escape($id) + ' --version ' + [regex]::Escape($version) + '\r?$')) {
-                throw 'Release README markers and the versioned install command require finalization.'
-            }
-        }
+        & "$PSScriptRoot/Test-ReleaseState.ps1" -Version $version -Tag $Tag `
+            -Changelog (Get-Content -Raw (Join-Path $repo 'CHANGELOG.md')) `
+            -RootReadme (Get-Content -Raw (Join-Path $repo 'README.md')) `
+            -PackedReadme (Read-EntryText $nupkg 'README.md')
     }
     Write-Host $spec.OuterXml
 } finally {
-    $symbols.Dispose()
+    if ($null -ne $symbols) { $symbols.Dispose() }
     $nupkg.Dispose()
 }
 Get-ChildItem -LiteralPath $PackageDirectory -File | Get-FileHash | Format-Table Hash, Path -AutoSize

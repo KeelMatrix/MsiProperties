@@ -10,6 +10,8 @@ System.Text.Encoding.CodePages 11.0.0 is copyright Microsoft Corporation and lic
 
 The shipping dependency resolution also includes Microsoft.Bcl.HashCode 6.0.0, System.Memory 4.6.3, System.Runtime.CompilerServices.Unsafe 6.1.2, System.Buffers 4.6.1 and System.Numerics.Vectors 4.6.1 where required by the target framework. These upstream packages are MIT licensed. Their own NuGet records and included notices document the corresponding licenses.
 
+On .NET Framework 4.8.1, CodePages selects its `net462` dependency group. This group also resolves [System.ValueTuple 4.6.2](https://www.nuget.org/packages/System.ValueTuple/4.6.2) under MIT. See the [corresponding source](https://github.com/dotnet/maintenance-packages/tree/84b081710c66cc560b77d4de38cee493c3a38e9d). The `net471` asset group uses a placeholder because the framework supplies the tuple types. Its transitive build target lets MSBuild unify references to the Framework facade.
+
 ## Rust msi 0.11.1
 
 MSI stream-name packing and string-pool interpretation were adapted from the [msi crate format implementation](https://github.com/mdsteele/rust-msi/tree/v0.11.1). Its license follows.

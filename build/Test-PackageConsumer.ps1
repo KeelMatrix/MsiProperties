@@ -79,32 +79,45 @@ $env:NUGET_PACKAGES = $cache
 Push-Location $work
 try {
     $runtimeList = @(dotnet --list-runtimes)
-    $lanes = @(
-        if ($Runtime -contains '10' -or $Runtime -contains '11') {
-            @{ Name = 'modern'; Tfm = 'net10.0'; Asset = 'net8.0'; AssetName = '.NETCoreApp,Version=v8.0' }
-            @{ Name = 'standard'; Tfm = 'net10.0'; Asset = 'netstandard2.0'; AssetName = '.NETStandard,Version=v2.0' }
-        }
-        if ($Runtime -contains 'Framework') {
-            if (!$IsWindows) { throw '.NET Framework requires Windows.' }
-            @{ Name = 'framework'; Tfm = 'net481'; Asset = 'netstandard2.0'; AssetName = '.NETStandard,Version=v2.0' }
-        }
-    )
-    foreach ($lane in $lanes) {
-        $name = $lane.Name
-        $dir = New-Item -Path (Join-Path $work $name) -ItemType Directory
+    $sdkList = @(dotnet --list-sdks)
+    Write-Host "Archive SHA-256 $((Get-FileHash -LiteralPath $packageFile[0].FullName).Hash)"
+    if ($Runtime -contains 'Framework') {
+        if (!$IsWindows) { throw '.NET Framework requires Windows.' }
+        $os = Get-CimInstance Win32_OperatingSystem
+        $release = (Get-ItemProperty 'HKLM:/SOFTWARE/Microsoft/NET Framework Setup/NDP/v4/Full').Release
+        Write-Host "$($os.Caption) build $($os.BuildNumber), .NET Framework release key $release"
+    }
+
+    foreach ($major in $Runtime) {
+        $framework = $major -eq 'Framework'
+        $tfm = if ($framework) { 'net481' } else { "net$major.0" }
+        $dir = New-Item -Path (Join-Path $work $tfm) -ItemType Directory
         Copy-Item -LiteralPath (Join-Path $testRoot 'PackageConsumer/Program.cs') -Destination $dir
-        $reference = '<PackageReference Include="{0}" Version="[{1}]" />' -f $id, $version
-        if ($name -eq 'framework') {
-            [xml] $versions = Get-Content -Raw (Join-Path $repo 'Directory.Packages.props')
-            $referenceVersion = ($versions.Project.ItemGroup.PackageVersion | Where-Object Include -ceq 'Microsoft.NETFramework.ReferenceAssemblies').Version
-            $reference += '<PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="[{0}]" PrivateAssets="all" />' -f $referenceVersion
+        $runtimeVersion = $major
+        if (!$framework) {
+            $runtimeVersion = $runtimeList | ForEach-Object {
+                if ($_ -match "^Microsoft\.NETCore\.App ($major\.\d+\.\d+) ") { [version] $Matches[1] }
+            } | Sort-Object -Descending | Select-Object -First 1
+            if (!$runtimeVersion) { throw "No serviced .NET $major runtime was found." }
         }
+        if ($major -eq '11') {
+            $sdk = $sdkList | ForEach-Object {
+                if ($_ -match '^(11\.\d+\.\d+) ') { [version] $Matches[1] }
+            } | Sort-Object -Descending | Select-Object -First 1
+            if (!$sdk) { throw 'Install a stable .NET 11 SDK for normal net11.0 restore.' }
+            @{ sdk = @{ version = "$sdk"; rollForward = 'disable'; allowPrerelease = $false } } |
+                ConvertTo-Json | Set-Content (Join-Path $dir 'global.json')
+        }
+
+        $reference = '<PackageReference Include="{0}" Version="[{1}]" />' -f $id, $version
+        $platform = if ($framework) { '<PlatformTarget>x64</PlatformTarget>' } else { '' }
         $project = Join-Path $dir 'Consumer.csproj'
 @"
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>$($lane.Tfm)</TargetFramework>
+    <TargetFramework>$tfm</TargetFramework>
+    $platform
     <LangVersion>latestMajor</LangVersion>
     <IsPackable>false</IsPackable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
@@ -115,40 +128,53 @@ try {
 </Project>
 "@ | Set-Content $project
 
-        dotnet restore $project --configfile (Join-Path $work 'NuGet.config') --packages $cache --no-http-cache
-        dotnet build $project -c Release --no-restore
-        $bin = Join-Path $dir "bin/Release/$($lane.Tfm)"
-        $loadedAsset = Join-Path $bin "$id.dll"
-        $feedAsset = Join-Path $cache ("{0}/{1}/lib/{2}/{3}.dll" -f $id.ToLowerInvariant(), $version, $lane.Asset, $id)
-        # Exercise the exact netstandard DLL on modern runtimes while retaining the consumer dependency graph.
-        if ($name -eq 'standard') { Copy-Item -LiteralPath $feedAsset -Destination $loadedAsset -Force }
-        if ((Get-FileHash $loadedAsset).Hash -cne (Get-FileHash $feedAsset).Hash) {
-            throw "The consumer did not receive the expected $($lane.Asset) package DLL."
+        Push-Location $dir
+        try {
+            Write-Host "$tfm consumer SDK $(dotnet --version)"
+            dotnet restore $project --configfile (Join-Path $work 'NuGet.config') --packages $cache --no-http-cache
+            dotnet build $project -c Release --no-restore -warnaserror
+        } finally { Pop-Location }
+
+        $graph = Get-Content -Raw (Join-Path $dir 'obj/project.assets.json') | ConvertFrom-Json -AsHashtable
+        $resolved = @($graph.targets.Values)[0]
+        Write-Host "$tfm resolved packages $(@($resolved.Keys | Sort-Object) -join ', ')"
+        foreach ($dependency in $resolved.Keys | Where-Object { $_ -match '^(KeelMatrix\.MsiProperties|OpenMcdf|System\.Text\.Encoding\.CodePages|System\.ValueTuple)/' }) {
+            Write-Host "$dependency compile [$($resolved[$dependency].compile.Keys -join ', ')], runtime [$($resolved[$dependency].runtime.Keys -join ', ')]"
         }
 
-        $laneRuntimes = if ($name -eq 'framework') { @('Framework') } else { @($Runtime | Where-Object { $_ -ne 'Framework' }) }
-        foreach ($major in $laneRuntimes) {
-            $runtimeVersion = $major
-            if ($major -ne 'Framework') {
-                $runtimeVersion = $runtimeList | ForEach-Object {
-                    if ($_ -match "^Microsoft\.NETCore\.App ($major\.\d+\.\d+) ") { [version] $Matches[1] }
-                } | Sort-Object -Descending | Select-Object -First 1
-                if (!$runtimeVersion) { throw "No serviced .NET $major runtime was found." }
+        $primaryAsset = if ($framework) { 'netstandard2.0' } else { 'net8.0' }
+        $assets = @($primaryAsset)
+        if (!$framework) { $assets += 'netstandard2.0' }
+        $bin = Join-Path $dir "bin/Release/$tfm"
+        $loadedAsset = Join-Path $bin "$id.dll"
+        foreach ($asset in $assets) {
+            $feedAsset = Join-Path $cache ("{0}/{1}/lib/{2}/{3}.dll" -f $id.ToLowerInvariant(), $version, $asset, $id)
+            # Also exercise the exact .NET Standard DLL on modern runtimes with the normal dependency graph.
+            if ($asset -cne $primaryAsset) { Copy-Item -LiteralPath $feedAsset -Destination $loadedAsset -Force }
+            $hash = (Get-FileHash -LiteralPath $loadedAsset).Hash
+            if ($hash -cne (Get-FileHash -LiteralPath $feedAsset).Hash) {
+                throw "The consumer did not receive the expected $asset package DLL."
             }
+
+            $assetName = if ($asset -eq 'net8.0') { '.NETCoreApp,Version=v8.0' } else { '.NETStandard,Version=v2.0' }
+            Write-Host "$tfm $asset application DLL SHA-256 $hash"
             foreach ($fixture in $fixtures) {
                 $file = Join-Path $FixtureDirectory "$($fixture.name).msi"
                 $expected = "$($fixture.codePage),$($fixture.referenceWidth),$($fixture.propertyCount),$($fixture.propertiesSha256)"
-                $arguments = @($file, $lane.AssetName)
+                $arguments = @($file, $assetName)
                 if ($fixture.cabinetBytes) { $arguments += @($fixture.cabinetOffset, $fixture.cabinetBytes) }
-                $result = if ($name -eq 'framework') {
+                $result = if ($framework) {
                     & (Join-Path $bin 'Consumer.exe') @arguments
                 } else {
                     dotnet exec --fx-version $runtimeVersion (Join-Path $bin 'Consumer.dll') @arguments
                 }
-                if ($result.Count -ne 2 -or $result[0] -cne $expected -or $result[1] -cne $fixture.productVersion) {
-                    throw "Property comparison failed for $($fixture.name), $($lane.Asset), runtime $runtimeVersion."
+                if ($result.Count -ne 5 -or $result[0] -cne $expected -or $result[1] -cne $fixture.productVersion) {
+                    throw "Property comparison failed for $($fixture.name), $asset, runtime $runtimeVersion."
                 }
-                Write-Host "$runtimeVersion $($lane.Asset) $($fixture.name) $($fixture.propertyCount) properties matched"
+                if ($fixture.name -eq $fixtures[0].name) {
+                    $result[2..4] | Write-Host
+                }
+                Write-Host "$runtimeVersion $asset $($fixture.name) $($fixture.propertyCount) properties matched"
             }
         }
     }

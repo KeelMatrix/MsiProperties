@@ -20,11 +20,12 @@
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <DebugType>portable</DebugType>
+    <!-- These are compile-time floors. Consumers retain dependency support checks and Framework binding targets. -->
+    <SuppressTfmSupportBuildWarnings Condition="'$(TargetFramework)' == 'net8.0' Or '$(TargetFramework)' == 'netstandard2.0'">true</SuppressTfmSupportBuildWarnings>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="OpenMcdf" />
-    <!-- The net8.0 compile asset runs on the supported deployment runtimes. -->
-    <PackageReference Include="System.Text.Encoding.CodePages" ExcludeAssets="buildTransitive" />
+    <PackageReference Include="System.Text.Encoding.CodePages" />
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
     <AdditionalFiles Include="PublicAPI.Shipped.txt;PublicAPI.Unshipped.txt" />
     <None Remove="README.md" />
