@@ -1,0 +1,82 @@
+[
+  {
+    "name": "laps",
+    "url": "https://download.microsoft.com/download/C/7/A/C7AAD914-A8A6-4904-88A1-29E657445D03/LAPS.x64.msi",
+    "sha256": "0001dd763cc74d37e3979e016ffcd0512d91494a0b3b7270c7a3bb4e1915f6d1",
+    "codePage": 1252,
+    "referenceWidth": 2,
+    "propertyCount": 17,
+    "propertiesSha256": "0d02d94776c98dbb371746a6b77ba9d9efe3373c69774dd01c6914995f92c8c3",
+    "productVersion": "6.2.0.0"
+  },
+  {
+    "name": "seven",
+    "url": "https://www.7-zip.org/a/7z2501-x64.msi",
+    "sha256": "e7eb0b7ed5efa4e087b7b17f191797f7af5b7f442d1290c66f3a21777005ef57",
+    "codePage": 0,
+    "referenceWidth": 2,
+    "propertyCount": 36,
+    "propertiesSha256": "6869ec17e43bb0e7abc1494d545a17041a610f1e587a7d2048d6c3b2584c6109",
+    "productVersion": "25.01.00.0"
+  },
+  {
+    "name": "node",
+    "url": "https://nodejs.org/dist/v22.16.0/node-v22.16.0-x64.msi",
+    "sha256": "e2f2802202513e1bf41f7c00307635f6c6fe31c0275c1e03d269d45a76e5fc2e",
+    "codePage": 1252,
+    "referenceWidth": 2,
+    "propertyCount": 17,
+    "propertiesSha256": "ee42bdc332ffc4d1e9a5be731826fefcbbaea8d5fef84a94bbece16eb4eabdfc",
+    "productVersion": "22.16.0"
+  },
+  {
+    "name": "cmake",
+    "url": "https://github.com/Kitware/CMake/releases/download/v3.31.7/cmake-3.31.7-windows-x86_64.msi",
+    "sha256": "f75de311fc36ccdd62976a1d343939b41d5cbcd204e922bb8d0943be3d7dcc7b",
+    "codePage": 1252,
+    "referenceWidth": 2,
+    "propertyCount": 19,
+    "propertiesSha256": "eb896f9a71256a84f41d3a9d710c38287b21c62ded845c1a429a52ceb4d59814",
+    "productVersion": "3.31.7"
+  },
+  {
+    "name": "pwsh",
+    "url": "https://github.com/PowerShell/PowerShell/releases/download/v7.4.11/PowerShell-7.4.11-win-x64.msi",
+    "sha256": "9579011c463a3ad6abf890736a97e2fbba9a7b4e09ce851576ccf263e15bdc97",
+    "codePage": 1252,
+    "referenceWidth": 2,
+    "propertyCount": 19,
+    "propertiesSha256": "714e909d91b4ea57f489a73cae680c7e4435f8781757a420bc20e428d46d2dd5",
+    "productVersion": "7.4.11.0"
+  },
+  {
+    "name": "putty",
+    "url": "https://the.earth.li/~sgtatham/putty/0.83/w64/putty-64bit-0.83-installer.msi",
+    "sha256": "aa8e5036d973688f1e8622fbe9ab22e037346e0def0197bf5e7cdf37da4e223d",
+    "codePage": 1252,
+    "referenceWidth": 2,
+    "propertyCount": 19,
+    "propertiesSha256": "2ee287eedf6444314ab0abcb6642bf06525b1501967df13360d54664ab30648f",
+    "productVersion": "0.83.0.0"
+  },
+  {
+    "name": "python",
+    "url": "https://www.python.org/ftp/python/3.13.5/amd64/core.msi",
+    "sha256": "75316e26483915e36eeeaa14684bc97b3b53ff3bd73d0374bc96a5f4f5c0e695",
+    "codePage": 0,
+    "referenceWidth": 2,
+    "propertyCount": 8,
+    "propertiesSha256": "574071635c7e8e9025f0cd5844bd065b29e093a359009d9d5622b79e4c4a2bde",
+    "productVersion": "3.13.5150.0"
+  },
+  {
+    "name": "go",
+    "url": "https://go.dev/dl/go1.24.4.windows-amd64.msi",
+    "sha256": "0cbb6e83865747dbe69b3d4155f92e88fcf336ff5d70182dba145e9d7bd3d8f6",
+    "codePage": 1252,
+    "referenceWidth": 2,
+    "propertyCount": 21,
+    "propertiesSha256": "ff6ce23b93ce8f686ab3bd95222b610a7955c114fb50b6879fc8d3b4f78c8c61",
+    "productVersion": "1.24.4"
+  }
+]

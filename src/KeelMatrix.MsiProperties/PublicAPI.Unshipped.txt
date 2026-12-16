@@ -1,0 +1,46 @@
+#nullable enable
+KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.CodePage = 4 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.ContainerData = 6 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.ContainerLimit = 14 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.ContainerVersion = 3 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.DuplicateProperty = 12 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.MetadataLimit = 15 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.MissingMetadata = 7 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.None = 0 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.NotMsiPackage = 2 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.NullProperty = 11 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.PoolEntryLimit = 17 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.PropertyRowLimit = 18 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.PropertyRows = 13 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.PropertySchema = 5 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.ReadByteLimit = 19 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.StreamOperationLimit = 20 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.StringLimit = 16 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.StringPool = 9 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.StringReference = 10 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.TableAbsent = 1 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiDiagnosticCode.TableDeclarations = 8 -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiPropertyReader
+KeelMatrix.MsiProperties.MsiReadOptions
+KeelMatrix.MsiProperties.MsiReadOptions.MaxContainerBytes.get -> long
+KeelMatrix.MsiProperties.MsiReadOptions.MaxMetadataStreamBytes.get -> int
+KeelMatrix.MsiProperties.MsiReadOptions.MaxProperties.get -> int
+KeelMatrix.MsiProperties.MsiReadOptions.MaxReadBytes.get -> long
+KeelMatrix.MsiProperties.MsiReadOptions.MaxStreamOperations.get -> long
+KeelMatrix.MsiProperties.MsiReadOptions.MaxStringBytes.get -> int
+KeelMatrix.MsiProperties.MsiReadOptions.MaxStringPoolEntries.get -> int
+KeelMatrix.MsiProperties.MsiReadOptions.MsiReadOptions(long maxContainerBytes = 2147483648, int maxMetadataStreamBytes = 16777216, int maxStringBytes = 1048576, int maxStringPoolEntries = 1000000, int maxProperties = 65536, long maxReadBytes = 268435456, long maxStreamOperations = 1000000) -> void
+KeelMatrix.MsiProperties.MsiReadResult
+KeelMatrix.MsiProperties.MsiReadResult.CodePage.get -> int?
+KeelMatrix.MsiProperties.MsiReadResult.DiagnosticCode.get -> KeelMatrix.MsiProperties.MsiDiagnosticCode
+KeelMatrix.MsiProperties.MsiReadResult.Properties.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+KeelMatrix.MsiProperties.MsiReadResult.Status.get -> KeelMatrix.MsiProperties.MsiReadStatus
+KeelMatrix.MsiProperties.MsiReadResult.StringReferenceWidth.get -> int?
+KeelMatrix.MsiProperties.MsiReadStatus
+KeelMatrix.MsiProperties.MsiReadStatus.LimitExceeded = 4 -> KeelMatrix.MsiProperties.MsiReadStatus
+KeelMatrix.MsiProperties.MsiReadStatus.Malformed = 3 -> KeelMatrix.MsiProperties.MsiReadStatus
+KeelMatrix.MsiProperties.MsiReadStatus.MissingPropertyTable = 1 -> KeelMatrix.MsiProperties.MsiReadStatus
+KeelMatrix.MsiProperties.MsiReadStatus.Success = 0 -> KeelMatrix.MsiProperties.MsiReadStatus
+KeelMatrix.MsiProperties.MsiReadStatus.Unsupported = 2 -> KeelMatrix.MsiProperties.MsiReadStatus
+static KeelMatrix.MsiProperties.MsiPropertyReader.Read(System.IO.Stream! input, KeelMatrix.MsiProperties.MsiReadOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> KeelMatrix.MsiProperties.MsiReadResult!

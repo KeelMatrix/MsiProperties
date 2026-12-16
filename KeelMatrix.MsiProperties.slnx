@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/KeelMatrix.MsiProperties/KeelMatrix.MsiProperties.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/KeelMatrix.MsiProperties.Tests/KeelMatrix.MsiProperties.Tests.csproj" />
+  </Folder>
+</Solution>
